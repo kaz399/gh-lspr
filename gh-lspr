@@ -15,6 +15,8 @@ mentioned_prs_query=''
 
 reviewed_prs_query=''
 
+involved_prs_query=''
+
 org=''
 
 show_help() {
@@ -26,6 +28,7 @@ USAGE
 
 FLAGS
   -rr, --review-requested   Filter by review requested to others
+  -ri, --review-involves    Filter by review involvement of me or my teams
   -r, --reviewed            Filter by reviewed by me
   -c, --created             Filter by created by myself 
   -m, --mentioned           Filter by mentioned to me
@@ -41,6 +44,7 @@ EXAMPLES
   $ gh lspr --state all -c
   $ gh lspr -l 20
   $ gh lspr -r
+  $ gh lspr --review-involves -o groove-x
   $ gh lspr -c
   $ gh lspr -m -l 15
 EOF
@@ -62,6 +66,17 @@ set_pr_queries() {
   created_prs_query="$(build_pr_query 'author:@me')"
   mentioned_prs_query="$(build_pr_query 'mentions:@me')"
   reviewed_prs_query="$(build_pr_query 'reviewed-by:@me')"
+}
+
+# 認証ユーザーが関与するレビューの検索条件を生成する。
+# 参照環境変数: state
+# 変更環境変数: なし
+# 概要:
+#   ログイン名の取得に失敗した場合は、検索条件を出力せず失敗を返す。
+build_involved_pr_query() {
+  local login
+  login="$(gh api user --jq .login)" || return
+  build_pr_query "review-involves:${login}"
 }
 
 validate_state() {
@@ -109,6 +124,12 @@ show_filtered_pr_list() {
   gh api graphql -F q="$1" -F limit="$limit" -f query="$query" --template="$template"
 }
 
+# PR のカテゴリ別一覧を表示する。
+# 参照環境変数: limit
+# 変更環境変数: なし
+# 概要:
+#   5 つのカテゴリを 1 回の GraphQL リクエストで検索する。
+#   空のカテゴリには該当なしと表示し、API の終了ステータスを返す。
 show_multiple_pr_lists() {
   local query='
   fragment pr on PullRequest {
@@ -123,13 +144,18 @@ show_multiple_pr_lists() {
     }
   }
 
-  query ($createdPRQuery: String!, $requestedPRQuery: String!, $mentionedPRQuery: String!, $reviewedPRQuery: String!, $limit: Int = 10) {
+  query ($createdPRQuery: String!, $requestedPRQuery: String!, $mentionedPRQuery: String!, $reviewedPRQuery: String!, $involvedPRQuery: String!, $limit: Int = 10) {
     createdPR: search(first: $limit, type: ISSUE, query: $createdPRQuery) {
       nodes {
         ...pr
       }
     }
     requestedPR: search(first: $limit, type: ISSUE, query: $requestedPRQuery) {
+      nodes {
+        ...pr
+      }
+    }
+    involvedPR: search(first: $limit, type: ISSUE, query: $involvedPRQuery) {
       nodes {
         ...pr
       }
@@ -156,6 +182,18 @@ show_multiple_pr_lists() {
 
 {{ if eq (len .data.requestedPR.nodes) 0 }}
 {{- printf "No review requested pull requests\n" -}}
+{{ else }}
+{{- tablerender -}}
+{{ end }}
+
+{{- printf "\n👥 Review involved pull requests\n\n" | autocolor "magenta+b" -}}
+
+{{- range $pr := .data.involvedPR.nodes -}}
+  {{- tablerow (printf "#%v" .number | autocolor "green") (truncate 40 .title) (.url | autocolor "cyan") (.updatedAt | timeago | autocolor "white")  -}}
+{{- end -}}
+
+{{ if eq (len .data.involvedPR.nodes) 0 }}
+{{- printf "No review involved pull requests\n" -}}
 {{ else }}
 {{- tablerender -}}
 {{ end }}
@@ -201,6 +239,7 @@ show_multiple_pr_lists() {
     -F requestedPRQuery="$2" \
     -F mentionedPRQuery="$3" \
     -F reviewedPRQuery="$4" \
+    -F involvedPRQuery="$5" \
     -F limit="$limit" \
     -f query="$query" \
     --template="$template"
@@ -218,9 +257,15 @@ handle_filter_flag() {
   fi
 }
 
+# 組織が指定されている場合に、その組織のカテゴリ別一覧を表示する。
+# 参照環境変数: org, created_prs_query, requested_prs_query, mentioned_prs_query, reviewed_prs_query, involved_prs_query, limit
+# 変更環境変数: なし
+# 概要:
+#   組織が未指定なら呼び出し元に戻る。
+#   指定されていれば全カテゴリを絞り込み、表示後に終了する。
 handle_org_flag() {
   if [ -n "$org" ] ; then
-    show_multiple_pr_lists "$created_prs_query org:$org" "$requested_prs_query org:$org" "$mentioned_prs_query org:$org" "$reviewed_prs_query org:$org"
+    show_multiple_pr_lists "$created_prs_query org:$org" "$requested_prs_query org:$org" "$mentioned_prs_query org:$org" "$reviewed_prs_query org:$org" "$involved_prs_query org:$org"
     exit 0
   fi
 }
@@ -229,6 +274,9 @@ while [ $# -gt 0 ]; do
   case "$1" in
   -rr|--review-requested)
     filtered_prs_query='requested'
+    ;;
+  -ri|--review-involves)
+    filtered_prs_query='review-involves'
     ;;
   -c|--created)
     filtered_prs_query='created'
@@ -266,6 +314,9 @@ case "$filtered_prs_query" in
   requested)
     filtered_prs_query="$requested_prs_query"
     ;;
+  review-involves)
+    filtered_prs_query="$(build_involved_pr_query)"
+    ;;
   reviewed)
     filtered_prs_query="$reviewed_prs_query"
     ;;
@@ -278,6 +329,7 @@ case "$filtered_prs_query" in
 esac
 
 handle_filter_flag
+involved_prs_query="$(build_involved_pr_query) -review-requested:@me"
 handle_org_flag
 
-show_multiple_pr_lists "$created_prs_query" "$requested_prs_query" "$mentioned_prs_query" "$reviewed_prs_query"
+show_multiple_pr_lists "$created_prs_query" "$requested_prs_query" "$mentioned_prs_query" "$reviewed_prs_query" "$involved_prs_query"

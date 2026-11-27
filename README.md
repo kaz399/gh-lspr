@@ -12,7 +12,8 @@ $ gh extension install kentaro-m/gh-lspr
 
 ## Usage
 - `gh lspr`
-  - Show pull request list (filter by review requested, created and mentioned)
+  - Show separate lists for review requests, review involvement, reviews you've submitted, mentions, and pull requests you've created
+  - Pull requests that match the review request filter are excluded from the review involvement list
 - `gh lspr --state open`
   - Show only open pull requests
 - `gh lspr --state closed`
@@ -23,6 +24,8 @@ $ gh extension install kentaro-m/gh-lspr
   - Show pull requests regardless of state
 - `gh lspr --review-requested` ( `gh lspr -rr` )
   - Show pull request list which filter by review requested to others
+- `gh lspr --review-involves`
+  - Show pull requests where you or your team were asked to review, including pull requests you or a teammate have already reviewed
 - `gh lspr --reviewed` ( `gh lspr -r` )
   - Show pull request list which filter by reviewed by me
 - `gh lspr --created` ( `gh lspr -c` )
