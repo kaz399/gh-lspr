@@ -329,7 +329,7 @@ case "$filtered_prs_query" in
 esac
 
 handle_filter_flag
-involved_prs_query="$(build_involved_pr_query) -review-requested:@me"
+involved_prs_query="$(build_involved_pr_query) -review-requested:@me -reviewed-by:@me"
 handle_org_flag
 
 show_multiple_pr_lists "$created_prs_query" "$requested_prs_query" "$mentioned_prs_query" "$reviewed_prs_query" "$involved_prs_query"

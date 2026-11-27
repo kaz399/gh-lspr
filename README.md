@@ -13,7 +13,7 @@ $ gh extension install kentaro-m/gh-lspr
 ## Usage
 - `gh lspr`
   - Show separate lists for review requests, review involvement, reviews you've submitted, mentions, and pull requests you've created
-  - Pull requests that match the review request filter are excluded from the review involvement list
+  - Pull requests that match the review requests or submitted reviews filters are excluded from the review involvement list
 - `gh lspr --state open`
   - Show only open pull requests
 - `gh lspr --state closed`
