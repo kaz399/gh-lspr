@@ -11,6 +11,15 @@ $ gh extension install kentaro-m/gh-lspr
 ```
 
 ## Usage
+Each row shows a status icon, pull request number, author's GitHub login, title, URL, and last update time. A dash (`-`) indicates an unavailable author.
+
+| Icon | Pull request status |
+| --- | --- |
+| 🟢 | Open and ready for review |
+| ⚪ | Open draft |
+| 🟣 | Merged |
+| 🔴 | Closed without merging |
+
 - `gh lspr`
   - Show separate lists for review requests, review involvement, reviews you've submitted, mentions, and pull requests you've created
   - Pull requests that match the review requests or submitted reviews filters are excluded from the review involvement list

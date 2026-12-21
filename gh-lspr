@@ -19,6 +19,20 @@ involved_prs_query=''
 
 org=''
 
+pr_row_template='
+{{- define "prRow" -}}
+  {{- $icon := "🟢" -}}
+  {{- if eq .state "MERGED" -}}
+    {{- $icon = "🟣" -}}
+  {{- else if eq .state "CLOSED" -}}
+    {{- $icon = "🔴" -}}
+  {{- else if .isDraft -}}
+    {{- $icon = "⚪" -}}
+  {{- end -}}
+  {{- tablerow $icon (printf "#%v" .number | autocolor "green") (or (and .author .author.login) "-") (truncate 40 .title) (.url | autocolor "cyan") (.updatedAt | timeago | autocolor "white")  -}}
+{{- end -}}
+'
+
 show_help() {
   cat <<-EOF
 This extension helps you to check pull requests which you need to respond.
@@ -90,6 +104,12 @@ validate_state() {
   esac
 }
 
+# 検索条件に一致する PR の一覧を表示する。
+# 参照環境変数: limit, pr_row_template
+# 変更環境変数: なし
+# 概要:
+#   状態アイコンを先頭に表示し、作成者が不明なら「-」を使う。
+#   該当する PR がなければその旨を表示し、API の終了ステータスを返す。
 show_filtered_pr_list() {
   local query='
   query ($q: String!, $limit: Int = 10) {
@@ -97,6 +117,11 @@ show_filtered_pr_list() {
       nodes {
         ... on PullRequest {
           number
+          state
+          isDraft
+          author {
+            login
+          }
           title
           url
           updatedAt
@@ -109,9 +134,9 @@ show_filtered_pr_list() {
   }
   '
 
-  local template='
-{{- range $pr := .data.search.nodes -}}
-  {{- tablerow (printf "#%v" .number | autocolor "green") (truncate 40 .title) (.url | autocolor "cyan") (.updatedAt | timeago | autocolor "white")  -}}
+  local template="${pr_row_template}"'
+{{- range .data.search.nodes -}}
+  {{- template "prRow" . -}}
 {{- end -}}
 
 {{ if eq (len .data.search.nodes) 0 }}
@@ -125,16 +150,22 @@ show_filtered_pr_list() {
 }
 
 # PR のカテゴリ別一覧を表示する。
-# 参照環境変数: limit
+# 参照環境変数: limit, pr_row_template
 # 変更環境変数: なし
 # 概要:
 #   5 つのカテゴリを 1 回の GraphQL リクエストで検索する。
+#   状態アイコンを先頭に表示し、作成者が不明なら「-」を使う。
 #   空のカテゴリには該当なしと表示し、API の終了ステータスを返す。
 show_multiple_pr_lists() {
   local query='
   fragment pr on PullRequest {
     ... on PullRequest {
       number
+      state
+      isDraft
+      author {
+        login
+      }
       title
       url
       updatedAt
@@ -173,11 +204,11 @@ show_multiple_pr_lists() {
   }
   '
 
-  local template='
+  local template="${pr_row_template}"'
 {{- printf "👀 Review requested pull requests\n\n" | autocolor "magenta+b" -}}
 
-{{- range $pr := .data.requestedPR.nodes -}}
-  {{- tablerow (printf "#%v" .number | autocolor "green") (truncate 40 .title) (.url | autocolor "cyan") (.updatedAt | timeago | autocolor "white")  -}}
+{{- range .data.requestedPR.nodes -}}
+  {{- template "prRow" . -}}
 {{- end -}}
 
 {{ if eq (len .data.requestedPR.nodes) 0 }}
@@ -188,8 +219,8 @@ show_multiple_pr_lists() {
 
 {{- printf "\n👥 Review involved pull requests\n\n" | autocolor "magenta+b" -}}
 
-{{- range $pr := .data.involvedPR.nodes -}}
-  {{- tablerow (printf "#%v" .number | autocolor "green") (truncate 40 .title) (.url | autocolor "cyan") (.updatedAt | timeago | autocolor "white")  -}}
+{{- range .data.involvedPR.nodes -}}
+  {{- template "prRow" . -}}
 {{- end -}}
 
 {{ if eq (len .data.involvedPR.nodes) 0 }}
@@ -200,8 +231,8 @@ show_multiple_pr_lists() {
 
 {{- printf "\n📝 Reviewed pull requests\n\n" | autocolor "magenta+b" -}}
 
-{{- range $pr := .data.reviewedPR.nodes -}}
-  {{- tablerow (printf "#%v" .number | autocolor "green") (truncate 40 .title) (.url | autocolor "cyan") (.updatedAt | timeago | autocolor "white")  -}}
+{{- range .data.reviewedPR.nodes -}}
+  {{- template "prRow" . -}}
 {{- end -}}
 
 {{ if eq (len .data.reviewedPR.nodes) 0 }}
@@ -212,8 +243,8 @@ show_multiple_pr_lists() {
 
 {{- printf "\n✋ Mentioned pull requests\n\n" | autocolor "magenta+b" -}}
 
-{{- range $pr := .data.mentionedPR.nodes -}}
-  {{- tablerow (printf "#%v" .number | autocolor "green") (truncate 40 .title) (.url | autocolor "cyan") (.updatedAt | timeago | autocolor "white")  -}}
+{{- range .data.mentionedPR.nodes -}}
+  {{- template "prRow" . -}}
 {{- end -}}
 
 {{ if eq (len .data.mentionedPR.nodes) 0 }}
@@ -224,8 +255,8 @@ show_multiple_pr_lists() {
 
 {{- printf "\n📂 Created pull requests\n\n" | autocolor "magenta+b" -}}
 
-{{- range $pr := .data.createdPR.nodes -}}
-  {{- tablerow (printf "#%v" .number | autocolor "green") (truncate 40 .title) (.url | autocolor "cyan") (.updatedAt | timeago | autocolor "white")  -}}
+{{- range .data.createdPR.nodes -}}
+  {{- template "prRow" . -}}
 {{- end -}}
 
 {{ if eq (len .data.createdPR.nodes) 0 }}
